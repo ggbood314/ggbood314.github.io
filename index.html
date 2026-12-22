@@ -157,6 +157,99 @@ footer .foot-mega:hover{color:var(--a1);-webkit-text-stroke:1.5px var(--a1)}
     </div>
   </section>
 
+<!-- game section injected 2026-12-22 -->
+<section id="game">
+  <div class="sec-head reveal"><h2>Play</h2><span class="idx">( 02 )</span></div>
+  <div class="game-wrap reveal">
+    <div class="game-hud">
+      <span>接金币大作战</span>
+      <span>分数 <b id="gScore">0</b></span>
+      <span>最高 <b id="gBest">0</b></span>
+      <span id="gLives">❤❤❤</span>
+    </div>
+    <canvas id="gameCanvas" width="900" height="520"></canvas>
+    <div class="game-tip">移动鼠标 / 手指滑动接金币，躲开炸弹 · 空格暂停</div>
+  </div>
+</section>
+<style>
+.game-wrap{border:1px solid var(--line);border-radius:26px;padding:22px;backdrop-filter:blur(10px);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.game-hud{display:flex;flex-wrap:wrap;gap:14px 34px;justify-content:space-between;font-size:13px;letter-spacing:.25em;text-transform:uppercase;padding:2px 6px 16px}
+.game-hud b{color:var(--a1);font-size:18px}
+#gameCanvas{width:100%;height:auto;display:block;border-radius:18px;background:radial-gradient(120% 140% at 50% 0%,#141a3d 0%,#070912 62%);touch-action:none;cursor:none}
+.game-tip{text-align:center;opacity:.6;font-size:12px;letter-spacing:.3em;padding-top:16px;text-transform:uppercase}
+</style>
+<script>
+(function(){
+const cv=document.getElementById('gameCanvas'),ctx=cv.getContext('2d');
+const W=cv.width,H=cv.height;
+let player={x:W/2,w:96,h:26},items=[],score=0,best=+(localStorage.getItem('1sb-best')||0),
+    lives=3,playing=false,paused=false,spawnT=0,speed=2.6,frame=0,shake=0;
+document.getElementById('gBest').textContent=best;
+const scoreEl=document.getElementById('gScore'),livesEl=document.getElementById('gLives');
+function hud(){scoreEl.textContent=score;livesEl.textContent='❤'.repeat(Math.max(0,lives))||'—'}
+function reset(){items=[];score=0;lives=3;speed=2.6;frame=0;playing=true;paused=false;hud()}
+function spawn(){const bomb=Math.random()<Math.min(.12+score/900,.3);
+ items.push({x:30+Math.random()*(W-60),y:-30,r:bomb?17:15,v:speed+Math.random()*1.6,bomb,rot:Math.random()*6.28,vr:(Math.random()-.5)*.12})}
+function drawPlayer(){const x=player.x,y=H-52;
+ ctx.save();ctx.translate(x,y);
+ const g=ctx.createLinearGradient(-player.w/2,0,player.w/2,0);
+ g.addColorStop(0,'#6ee7ff');g.addColorStop(.55,'#a78bfa');g.addColorStop(1,'#f472b6');
+ ctx.fillStyle=g;ctx.shadowColor='#a78bfa';ctx.shadowBlur=22;
+ ctx.beginPath();ctx.roundRect(-player.w/2,0,player.w,player.h,13);ctx.fill();
+ ctx.shadowBlur=0;ctx.fillStyle='#070912';ctx.font='900 15px Archivo,sans-serif';
+ ctx.textAlign='center';ctx.fillText('GG BOND',0,18);ctx.restore()}
+function drawItem(it){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+ if(it.bomb){ctx.font='30px serif';ctx.textAlign='center';ctx.fillText('💣',0,11)}
+ else{const g=ctx.createRadialGradient(-5,-5,2,0,0,it.r);
+  g.addColorStop(0,'#fff6c9');g.addColorStop(.6,'#ffd76e');g.addColorStop(1,'#f59e0b');
+  ctx.fillStyle=g;ctx.shadowColor='#ffd76e';ctx.shadowBlur=16;
+  ctx.beginPath();ctx.arc(0,0,it.r,0,7);ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='#92400e';ctx.font='900 16px Archivo,sans-serif';
+  ctx.textAlign='center';ctx.fillText('¥',0,6)}
+ ctx.restore()}
+function overlay(title,sub){ctx.fillStyle='rgba(7,9,18,.72)';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#eef1ff';ctx.textAlign='center';
+ ctx.font='900 64px Archivo,sans-serif';ctx.fillText(title,W/2,H/2-14);
+ ctx.font='400 20px "Space Grotesk",sans-serif';ctx.globalAlpha=.8;
+ ctx.fillText(sub,W/2,H/2+34);ctx.globalAlpha=1}
+function step(){requestAnimationFrame(step);frame++;
+ ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}
+ ctx.clearRect(-20,-20,W+40,H+40);
+ /* floor line */
+ ctx.strokeStyle='rgba(167,139,250,.35)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(0,H-16);ctx.lineTo(W,H-16);ctx.stroke();
+ if(playing&&!paused){
+   if(frame-spawnT>Math.max(46-score/14,20)){spawn();spawnT=frame}
+   speed=2.6+score/160;
+   for(const it of items){it.y+=it.v;it.rot+=it.vr}
+   items=items.filter(it=>{
+     const hit=it.y+it.r>H-52&&it.y-it.r<H-52+player.h&&Math.abs(it.x-player.x)<player.w/2+it.r*.6;
+     if(hit){if(it.bomb){lives--;shake=16;if(lives<=0){playing=false;
+        if(score>best){best=score;localStorage.setItem('1sb-best',best);
+         document.getElementById('gBest').textContent=best}}}
+       else score+=10;hud();return false}
+     if(it.y>H+34){if(!it.bomb){lives--;shake=10;hud();if(lives<=0)playing=false}return false}
+     return true});
+ }
+ items.forEach(drawItem);drawPlayer();ctx.restore();
+ if(!playing)overlay(score>0?'GAME OVER':'接金币大作战',
+   score>0?`得分 ${score} · 点击再来一局`:'点击开始 · 接住金币，躲开炸弹');
+ else if(paused)overlay('PAUSED','空格继续');
+}
+function pos(e){const r=cv.getBoundingClientRect();
+ const cx=(e.touches?e.touches[0].clientX:e.clientX);
+ player.x=Math.max(player.w/2,Math.min(W-player.w/2,(cx-r.left)/r.width*W))}
+cv.addEventListener('mousemove',pos);
+cv.addEventListener('touchmove',e=>{pos(e);e.preventDefault()},{passive:false});
+cv.addEventListener('click',()=>{if(!playing)reset()});
+cv.addEventListener('touchstart',e=>{pos(e);if(!playing)reset()},{passive:true});
+addEventListener('keydown',e=>{if(e.code==='Space'&&playing){paused=!paused;e.preventDefault()}
+ if(e.key==='ArrowLeft')player.x=Math.max(player.w/2,player.x-34);
+ if(e.key==='ArrowRight')player.x=Math.min(W-player.w/2,player.x+34)});
+hud();step();
+})();
+</script>
+
   <footer>
     <div class="foot-mega reveal">GG BOND</div>
     <div class="foot-row">
